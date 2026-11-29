@@ -1,0 +1,14 @@
+# Private settings (database password) - never upload
+.env
+
+# Python virtual environment and cache files
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Editor / system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

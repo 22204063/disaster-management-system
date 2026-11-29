@@ -1,0 +1,164 @@
+// Disaster Management System - 2023 Kahramanmaraş Earthquakes
+// CMPE344 Term Project - ER Diagram (paste into https://dbdiagram.io)
+
+Project disaster_management {
+  database_type: 'MySQL'
+  Note: 'Disaster Management System for the 6 February 2023 Kahramanmaraş earthquakes'
+}
+
+Table roles {
+  role_id int [pk, increment]
+  role_name varchar(30) [not null, unique]
+  description varchar(255)
+}
+
+Table users {
+  user_id int [pk, increment]
+  username varchar(50) [not null, unique]
+  password_hash varchar(255) [not null]
+  full_name varchar(100) [not null]
+  email varchar(100) [not null, unique]
+  phone varchar(20)
+  role_id int [not null, ref: > roles.role_id]
+  is_active tinyint(1) [not null, default: 1]
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table locations {
+  location_id int [pk, increment]
+  country varchar(60) [not null, default: 'Türkiye']
+  province varchar(60) [not null]
+  district varchar(60)
+  address varchar(150)
+  latitude decimal(9,6) [note: 'CHECK -90..90']
+  longitude decimal(9,6) [note: 'CHECK -180..180']
+  indexes {
+    (country, province, district) [unique]
+  }
+}
+
+Table disasters {
+  disaster_id int [pk, increment]
+  title varchar(100) [not null]
+  disaster_type enum_disaster_type [not null]
+  severity enum_severity [not null, default: 'Medium']
+  status enum_disaster_status [not null, default: 'Active']
+  magnitude decimal(3,1) [note: 'CHECK 0..10']
+  depth_km decimal(5,1) [note: 'CHECK >= 0']
+  location_id int [not null, ref: > locations.location_id]
+  started_at datetime [not null, note: 'UTC']
+  ended_at datetime [note: 'CHECK ended_at >= started_at']
+  description text
+  source_ref varchar(100) [unique, note: 'e.g. USGS us6000jllz']
+  reported_by int [ref: > users.user_id]
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table shelters {
+  shelter_id int [pk, increment]
+  name varchar(100) [not null, unique]
+  location_id int [not null, ref: > locations.location_id]
+  capacity int [not null, note: 'CHECK > 0']
+  current_occupancy int [not null, default: 0, note: 'CHECK 0..capacity']
+  contact_phone varchar(20)
+  status enum_shelter_status [not null, default: 'Open']
+}
+
+Table victims {
+  victim_id int [pk, increment]
+  full_name varchar(100) [not null]
+  age int [note: 'CHECK 0..120']
+  gender enum_gender
+  health_status enum_health [not null, default: 'Safe']
+  disaster_id int [not null, ref: > disasters.disaster_id]
+  shelter_id int [ref: > shelters.shelter_id]
+  registered_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table resources {
+  resource_id int [pk, increment]
+  name varchar(100) [not null, unique]
+  category enum_category [not null]
+  unit varchar(20) [not null, default: 'piece']
+  quantity_available int [not null, default: 0, note: 'CHECK >= 0']
+  unit_cost decimal(10,2) [not null, default: 0.00, note: 'CHECK >= 0']
+}
+
+Table resource_allocations {
+  allocation_id int [pk, increment]
+  resource_id int [not null, ref: > resources.resource_id]
+  disaster_id int [not null, ref: > disasters.disaster_id]
+  shelter_id int [ref: > shelters.shelter_id]
+  quantity int [not null, note: 'CHECK > 0']
+  allocated_by int [ref: > users.user_id]
+  allocated_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  notes varchar(255)
+}
+
+Table audit_log {
+  log_id int [pk, increment]
+  table_name varchar(50) [not null]
+  action enum_action [not null]
+  record_id int [not null]
+  details varchar(255)
+  changed_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  Note: 'Filled automatically by triggers'
+}
+
+Enum enum_disaster_type {
+  Earthquake
+  Aftershock
+  Flood
+  Wildfire
+  Storm
+  Landslide
+  Other
+}
+
+Enum enum_severity {
+  Low
+  Medium
+  High
+  Critical
+}
+
+Enum enum_disaster_status {
+  Active
+  Contained
+  Resolved
+}
+
+Enum enum_shelter_status {
+  Open
+  Full
+  Closed
+}
+
+Enum enum_gender {
+  Male
+  Female
+  Other
+}
+
+Enum enum_health {
+  Safe
+  Injured
+  Critical
+  Missing
+  Deceased
+}
+
+Enum enum_category {
+  Food
+  Water
+  Medical
+  Shelter
+  Clothing
+  Equipment
+}
+
+Enum enum_action {
+  INSERT
+  UPDATE
+  DELETE
+}
