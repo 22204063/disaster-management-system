@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block public %}
+<div class="login-page">
+  <section class="login-art" aria-hidden="false">
+    <div class="brand">
+      <span class="brand-logo">{{ icon('activity', 22) }}</span>
+      <span><strong>DMS Türkiye</strong><small>Disaster Management System</small></span>
+    </div>
+    <svg class="wave" viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true">
+      <polyline class="seismo-line" style="stroke-dasharray:1600;stroke-dashoffset:1600;animation-duration:4s"
+        points="0,80 90,80 110,70 125,92 140,80 230,80 245,40 258,128 270,12 284,150 298,30 312,118 326,52 340,104 356,66 372,92 390,80 470,80 486,60 500,108 514,48 528,100 544,70 560,86 580,80 650,80 664,72 676,90 690,80 800,80"/>
+    </svg>
+    <h1>Coordinating relief for the 2023 Kahramanmaraş earthquakes</h1>
+    <p>Track disasters, shelters, victims and relief supplies across the 11 affected provinces, in one secure system.</p>
+    <div class="facts">
+      <div class="fact"><b>Mw 7.8</b><span>Pazarcık · 01:17 UTC</span></div>
+      <div class="fact"><b>Mw 7.5</b><span>Elbistan · 9 hours later</span></div>
+      <div class="fact"><b>11</b><span>provinces affected</span></div>
+    </div>
+  </section>
+
+  <section class="login-form-side">
+    <div class="login-card">
+      <h2>Welcome back</h2>
+      <p class="lead">Sign in with your staff account to continue.</p>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages if category == 'danger' %}
+          <div class="inline-alert" role="alert">{{ icon('alert') }} <span>{{ message }}</span></div>
+        {% endfor %}
+      {% endwith %}
+      <form method="post" autocomplete="off" data-validate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" maxlength="50" autofocus data-required placeholder="e.g. maiwand">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" data-required placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary btn-block">{{ icon('lock', 16) }} Sign in</button>
+      </form>
+
+      <div class="demo-title">Demo accounts · click to fill</div>
+      <div class="demo-grid">
+        <button type="button" class="demo" data-action="fill-demo" data-user="hafiza.alizada" data-pass="Admin@2026"><b>Admin</b><span>hafiza.alizada</span></button>
+        <button type="button" class="demo" data-action="fill-demo" data-user="maiwand" data-pass="Coord@2026"><b>Coordinator</b><span>maiwand</span></button>
+        <button type="button" class="demo" data-action="fill-demo" data-user="aitegin" data-pass="Field@2026"><b>Field Staff</b><span>aitegin</span></button>
+        <button type="button" class="demo" data-action="fill-demo" data-user="viewer.ngo" data-pass="Viewer@2026"><b>Viewer</b><span>viewer.ngo</span></button>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -15,18 +15,18 @@
 --   * Coordinates : epicentres from USGS; province centres approximate
 --
 --  FICTIONAL DATA (to protect personal privacy)
---   * All victims, users and shelter names are fictional / simulated.
+--   * Victims and shelter names are fictional / simulated.
+--   * User accounts carry the project team's names (demo passwords).
 --   * Shelter occupancy figures and stock levels are simulated.
 --
 --  DEMO LOGIN ACCOUNTS (passwords are stored as secure scrypt hashes)
 --   username     password      role
---   admin        Admin@2026    Admin
---   coord.ayse   Coord@2026    Coordinator
---   coord.mehmet Coord@2026    Coordinator
---   field.ali    Field@2026    Field Staff
---   field.zeynep Field@2026    Field Staff
---   field.emre   Field@2026    Field Staff
---   viewer.ngo   Viewer@2026   Viewer
+--   hafiza.alizada Admin@2026    Admin
+--   maiwand        Coord@2026    Coordinator
+--   kamila         Coord@2026    Coordinator
+--   aitegin        Field@2026    Field Staff
+--   alexandra      Field@2026    Field Staff
+--   viewer.ngo     Viewer@2026   Viewer
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -59,16 +59,15 @@ INSERT INTO roles (role_id, role_name, description) VALUES
 (4, 'Viewer',      'Read-only access to reports and statistics (e.g. NGOs, press)');
 
 -- ---------------------------------------------------------------------
--- 2. USERS  (fictional staff)
+-- 2. USERS  (project team members as system users + one demo viewer)
 -- ---------------------------------------------------------------------
 INSERT INTO users (user_id, username, password_hash, full_name, email, phone, role_id, is_active) VALUES
-(1, 'admin',        'scrypt:32768:8:1$u85lZ50e8w0r7aBC$c7d32e439666a5a3211f776bc14b2781809fc227f1319473dd32dac741e4d44156ac8099f73a4767e14a256aca112d066413164a2acd41ff66a2f0034040f2e6', 'System Administrator', 'admin@dms-project.org',        '+90 312 000 0001', 1, 1),
-(2, 'coord.ayse',   'scrypt:32768:8:1$6Ow1ywnqwA0FTxFN$15c4b1203d875dd1000344e2a2c242786b90792d96b734cf642575359858f1ada82f13d1208dbecc5a0a7d7f3e1482b7e7d439b7b1c0cbaf6c28342357f63868', 'Ayşe Kaya',            'ayse.kaya@dms-project.org',    '+90 344 000 0002', 2, 1),
-(3, 'coord.mehmet', 'scrypt:32768:8:1$6Ow1ywnqwA0FTxFN$15c4b1203d875dd1000344e2a2c242786b90792d96b734cf642575359858f1ada82f13d1208dbecc5a0a7d7f3e1482b7e7d439b7b1c0cbaf6c28342357f63868', 'Mehmet Demir',         'mehmet.demir@dms-project.org', '+90 326 000 0003', 2, 1),
-(4, 'field.ali',    'scrypt:32768:8:1$qAShCQG1GZULppAP$68c52cd091ce67543b4ca02e6b54222737599a6b4dd2dddcf80fb79cb7bb1c10b8de9310610c9202ca9812b5c66e52455a665e88bf49ee11aacc8f97ac072ddf', 'Ali Yılmaz',           'ali.yilmaz@dms-project.org',   '+90 342 000 0004', 3, 1),
-(5, 'field.zeynep', 'scrypt:32768:8:1$qAShCQG1GZULppAP$68c52cd091ce67543b4ca02e6b54222737599a6b4dd2dddcf80fb79cb7bb1c10b8de9310610c9202ca9812b5c66e52455a665e88bf49ee11aacc8f97ac072ddf', 'Zeynep Şahin',         'zeynep.sahin@dms-project.org', '+90 416 000 0005', 3, 1),
-(6, 'field.emre',   'scrypt:32768:8:1$qAShCQG1GZULppAP$68c52cd091ce67543b4ca02e6b54222737599a6b4dd2dddcf80fb79cb7bb1c10b8de9310610c9202ca9812b5c66e52455a665e88bf49ee11aacc8f97ac072ddf', 'Emre Çelik',           'emre.celik@dms-project.org',   '+90 422 000 0006', 3, 1),
-(7, 'viewer.ngo',   'scrypt:32768:8:1$eQx2oRoZq5Rv3IuD$31b036a85a60487eba8027937336f56fefa4d54fd567bbf45ee37684258453d38766f8b8cc3796c157bb2ebb8f00f2fb8fddc55168b4ddd9a7d1e70a4ffc8b29', 'NGO Observer',         'observer@ngo-example.org',     NULL,               4, 1);
+(1, 'hafiza.alizada', 'scrypt:32768:8:1$u85lZ50e8w0r7aBC$c7d32e439666a5a3211f776bc14b2781809fc227f1319473dd32dac741e4d44156ac8099f73a4767e14a256aca112d066413164a2acd41ff66a2f0034040f2e6', 'Hafiza Alizada', 'hafiza.alizada@dms-project.org', '+90 312 000 0001', 1, 1),
+(2, 'maiwand',        'scrypt:32768:8:1$6Ow1ywnqwA0FTxFN$15c4b1203d875dd1000344e2a2c242786b90792d96b734cf642575359858f1ada82f13d1208dbecc5a0a7d7f3e1482b7e7d439b7b1c0cbaf6c28342357f63868', 'Maiwand',        'maiwand@dms-project.org',        '+90 344 000 0002', 2, 1),
+(3, 'kamila',         'scrypt:32768:8:1$6Ow1ywnqwA0FTxFN$15c4b1203d875dd1000344e2a2c242786b90792d96b734cf642575359858f1ada82f13d1208dbecc5a0a7d7f3e1482b7e7d439b7b1c0cbaf6c28342357f63868', 'Kamila',         'kamila@dms-project.org',         '+90 326 000 0003', 2, 1),
+(4, 'aitegin',        'scrypt:32768:8:1$qAShCQG1GZULppAP$68c52cd091ce67543b4ca02e6b54222737599a6b4dd2dddcf80fb79cb7bb1c10b8de9310610c9202ca9812b5c66e52455a665e88bf49ee11aacc8f97ac072ddf', 'Aitegin',        'aitegin@dms-project.org',        '+90 342 000 0004', 3, 1),
+(5, 'alexandra',      'scrypt:32768:8:1$qAShCQG1GZULppAP$68c52cd091ce67543b4ca02e6b54222737599a6b4dd2dddcf80fb79cb7bb1c10b8de9310610c9202ca9812b5c66e52455a665e88bf49ee11aacc8f97ac072ddf', 'Alexandra',      'alexandra@dms-project.org',      '+90 416 000 0005', 3, 1),
+(6, 'viewer.ngo',     'scrypt:32768:8:1$eQx2oRoZq5Rv3IuD$31b036a85a60487eba8027937336f56fefa4d54fd567bbf45ee37684258453d38766f8b8cc3796c157bb2ebb8f00f2fb8fddc55168b4ddd9a7d1e70a4ffc8b29', 'NGO Observer',   'observer@ngo-example.org',       NULL,               4, 1);
 
 -- ---------------------------------------------------------------------
 -- 3. LOCATIONS
