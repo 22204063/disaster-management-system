@@ -12,3 +12,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Member 1 private working copy (full reference project) - never upload
+_my_reference/
