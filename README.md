@@ -21,6 +21,46 @@ A database and web application for managing the response to the **6 February 202
 
 ---
 
+## Technology stack
+
+| Layer | Technology | Instead of Supabase |
+|-------|-----------|---------------------|
+| Database engine | **MySQL 8+** (DDL, DML, PL/SQL, queries) | Supabase uses PostgreSQL; MySQL lets our SQL and stored programs run unchanged |
+| Cloud database and hosting | **Railway** (MySQL service + web service) | replaces Supabase's hosted database and hosting |
+| Database management | **MySQL Workbench** | replaces Supabase's table dashboard |
+| Login and roles | `users` / `roles` tables + application login with hashed passwords | replaces Supabase Auth |
+| Data access | **Python Flask** application with PyMySQL | replaces Supabase's automatic API |
+| Code sharing | **Git and GitHub** | – |
+
+---
+
+## Member 1 — what was done and with which tools
+
+| Work | Tool | Why |
+|------|------|-----|
+| Case study and real data (USGS earthquake catalogue, ReliefWeb) | Web sources | Real, verifiable events; victims kept fictional for privacy |
+| ER diagram (`erd.dbml`, `ERD.png`) | **dbdiagram.io** (DBML) | Clear diagram with keys, types and relationships; editable by the whole team |
+| Schema with constraints (`01_schema.sql`) | **MySQL Server** (26.10, compatible with 8.0+), **VS Code** | 9 tables, primary/foreign keys, CHECK, UNIQUE, ENUM, DEFAULT |
+| Sample data (`02_sample_data.sql`) | MySQL, VS Code | 5 real events, 11 provinces, 12 shelters, 30 victims, 6 users, 12 resources, 22 allocations |
+| Password hashes for demo users | Python **Werkzeug** (`generate_password_hash`, scrypt) | Passwords are never stored as plain text |
+| Testing the scripts | **mysql command-line client**, **MySQL Workbench** | Scripts run without errors and can be run again safely |
+| Repository, README, `.gitignore`, team invitations | **Git**, **GitHub** | Shared code; private files (`.env`) never uploaded |
+
+---
+
+## What the other members do next
+
+| Member | Builds | Tools | Pushes | Deadline |
+|--------|--------|-------|--------|----------|
+| 2 | `database/03_plsql.sql`: at least 5 PL/SQL blocks — functions (e.g. shelter occupancy %), procedures (register victim, allocate resource, disaster summary…), triggers (shelter occupancy, warehouse stock, audit log) | MySQL Server, Workbench | `03_plsql.sql`, `docs/plsql_outputs/`, report section | 13 Dec |
+| 3 | `database/04_queries.sql`: 7 management queries using JOIN, subqueries, GROUP BY, HAVING, ORDER BY, SUM, AVG, COUNT | MySQL Server, Workbench | `04_queries.sql`, `docs/query_outputs/`, report section | 13 Dec |
+| 4 | `app/`: Python web application with login, at least 3 user roles, at least 5 screens (insert, update, delete, view), database connection code; uses Member 2's procedures and Member 3's queries | Python, Flask, PyMySQL, HTML/CSS, VS Code | `app/`, `docs/screenshots/`, report section | 16 Dec |
+| 5 | Cloud deployment: Railway project with MySQL (load `01 → 02 → 03`) and the web app from GitHub; invite all members; deployment documentation and live link in this README | Railway, MySQL client, GitHub | README update, `docs/screenshots/deployment/`, report section | 17 Dec |
+
+**Agreements:** keep table and column names as in `01_schema.sql`; the app's main file is `app/app.py` with the Flask object `app`, libraries in `app/requirements.txt` (incl. `gunicorn`), database settings from `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`; never commit `.env` or passwords. Member 1 combines the report (due **20 December**) and makes the repository public.
+
+---
+
 ## Repository structure
 
 ```
