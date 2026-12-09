@@ -23,14 +23,14 @@ A database and web application for managing the response to the **6 February 202
 
 ## Technology stack
 
-| Layer | Technology | Instead of Supabase |
-|-------|-----------|---------------------|
-| Database engine | **MySQL 8+** (DDL, DML, PL/SQL, queries) | Supabase uses PostgreSQL; MySQL lets our SQL and stored programs run unchanged |
-| Cloud database and hosting | **Railway** (MySQL service + web service) | replaces Supabase's hosted database and hosting |
-| Database management | **MySQL Workbench** | replaces Supabase's table dashboard |
-| Login and roles | `users` / `roles` tables + application login with hashed passwords | replaces Supabase Auth |
-| Data access | **Python Flask** application with PyMySQL | replaces Supabase's automatic API |
-| Code sharing | **Git and GitHub** | – |
+| Layer | Technology |
+|-------|-----------|
+| Database engine | **MySQL 8+** (DDL, DML, PL/SQL, queries) |
+| Cloud database and hosting | **Railway** (MySQL service + web service) |
+| Database management | **MySQL Workbench** |
+| Login and roles | `users` / `roles` tables + application login with hashed passwords |
+| Application | **Python Flask** with PyMySQL |
+| Code sharing | **Git and GitHub** |
 
 ---
 
