@@ -8,16 +8,15 @@ A database and web application for managing the response to the **6 February 202
 **Live application:** _link added after deployment (Railway)_
 
 ---
-
-## Team
+#TEAM 
 
 | # | Name | Student No. | Responsibility |
 |---|------|-------------|----------------|
-| 1 | Hafiza Alizada | _Number_ | Database design: ERD, relational schema (DDL), sample data (DML) |
-| 2 | _Name_ | _Number_ | PL/SQL: functions, procedures, triggers |
-| 3 | _Name_ | _Number_ | SQL management queries |
-| 4 | _Name_ | _Number_ | GUI application (Python) and database connection |
-| 5 | _Name_ | _Number_ | Cloud deployment (Railway) and GitHub documentation |
+| 1 | Hafiza Alizada | 22204063 | Database design: ERD, relational schema (DDL), sample data (DML) |
+| 2 | Aitegin Shabaeva | 22301356 | PL/SQL: functions, procedures, triggers |
+| 3 | Alexandra Mwemena | 22317222 | SQL management queries |
+| 4 | Sanaulhaq Maiwand | 22205610 | GUI application (Python) and database connection |
+| 5 | Kamila Kabylbek | 22305410 | Cloud deployment (Railway) and GitHub documentation |
 
 ---
 
