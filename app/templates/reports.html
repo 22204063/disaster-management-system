@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block crumb %}Analysis{% endblock %}
+{% block heading %}Management reports{% endblock %}
+{% block content %}
+<div class="toolbar no-print">
+  <span class="count">Live results of the 8 management queries in <code>04_queries.sql</code></span>
+  <button class="btn btn-light" data-action="print">{{ icon('printer', 16) }} Print all</button>
+</div>
+<nav class="chips no-print" aria-label="Jump to report">
+  {% for r in results %}<a class="chip" href="#q{{ r.number }}">Q{{ r.number }}</a>{% endfor %}
+</nav>
+
+{% for r in results %}
+<section class="card" id="q{{ r.number }}">
+  <div class="card-head">
+    <span class="qnum">Q{{ r.number }}</span>
+    <div><h3>{{ r.title }}</h3><span class="technique">{{ r.technique }}</span></div>
+    <span class="spacer"></span>
+    {% if r.rows %}
+      <button class="btn btn-light btn-sm no-print" data-action="export-csv" data-table="t{{ r.number }}"
+              data-filename="Q{{ r.number }}.csv">{{ icon('download', 15) }} CSV</button>
+    {% endif %}
+  </div>
+  {% if r.rows is none %}
+    <p class="empty-state">{{ icon('lock', 28) }}<br>This report lists personal data and is only available to staff roles.</p>
+  {% elif r.rows %}
+    <div class="table-wrap">
+    <table class="table" id="t{{ r.number }}" data-sortable>
+      <thead><tr>{% for col in r.rows[0].keys() %}<th class="sortable" data-label="{{ col }}">{{ col|replace('_', ' ') }}<span class="arrow">▲▼</span></th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in r.rows %}
+        <tr data-row>{% for col, value in row.items() %}<td data-sort="{{ value|sortkey }}" data-export="{{ value|show }}">{{ value|show }}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% else %}
+    <p class="empty-state">No rows.</p>
+  {% endif %}
+  <details class="sql"><summary>Show SQL</summary><pre>{{ r.sql }}</pre></details>
+</section>
+{% endfor %}
+{% endblock %}

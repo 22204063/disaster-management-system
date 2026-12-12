@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block crumb %}Analysis{% endblock %}
+{% block heading %}Audit log{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div class="search-box">{{ icon('search', 16) }}
+    <label class="sr-only" for="search">Search the audit log</label>
+    <input id="search" type="search" placeholder="Search changes…" data-search-table="audit-table"></div>
+  <span class="count" data-count-for="audit-table">{{ rows|length }} {{ 'record' if rows|length == 1 else 'records' }}</span>
+  <button class="btn btn-light" data-action="export-csv" data-table="audit-table" data-filename="audit_log.csv">{{ icon('download', 16) }} Export CSV</button>
+</div>
+<p class="count" style="margin:-6px 0 14px">Written automatically by the database triggers (latest 300 changes).</p>
+<div class="card table-card"><div class="table-wrap">
+  <table class="table" id="audit-table" data-sortable>
+    <thead><tr><th class="sortable" data-label="#"># <span class="arrow">▲▼</span></th><th class="sortable" data-label="Time">Time<span class="arrow">▲▼</span></th>
+      <th class="sortable" data-label="Table">Table<span class="arrow">▲▼</span></th><th class="sortable" data-label="Action">Action<span class="arrow">▲▼</span></th>
+      <th class="sortable" data-label="Record">Record<span class="arrow">▲▼</span></th><th data-label="Details">Details</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr data-row><td data-sort="{{ r.log_id }}">{{ r.log_id }}</td><td class="col-changed_at muted" data-sort="{{ r.changed_at|sortkey }}">{{ r.changed_at|show }}</td>
+          <td data-sort="{{ r.table_name }}"><code>{{ r.table_name }}</code></td>
+          <td data-sort="{{ r.action }}"><span class="badge badge-{{ r.action|lower }}">{{ r.action }}</span></td>
+          <td data-sort="{{ r.record_id }}">{{ r.record_id }}</td><td>{{ r.details|show }}</td></tr>
+    {% else %}
+      <tr><td colspan="6" class="empty-state">{{ icon('log', 34) }}<br>No changes recorded yet. Register a victim or make an allocation to see entries here.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endblock %}

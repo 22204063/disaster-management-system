@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New' if is_new else 'Edit' }} {{ entity.singular|lower }}{% endblock %}
+{% block crumb %}<a href="{{ url_for('list_records', key=key) }}">{{ entity.title }}</a> / {{ 'New' if is_new else 'Edit #' ~ record_id }}{% endblock %}
+{% block heading %}{{ 'New' if is_new else 'Edit' }} {{ entity.singular|lower }}{% endblock %}
+{% block content %}
+<div class="card form-card">
+  <div class="card-head">
+    <span class="kpi-icon tone-orange" style="width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)">{{ icon(entity.icon, 18) }}</span>
+    <div><h2>{{ entity.singular }} details</h2><div class="sub">Fields marked <span class="req">*</span> are required.</div></div>
+  </div>
+  <form method="post" novalidate data-validate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+    {% for f in entity.fields %}
+      {% set value = form_value(f, record) %}
+      <div class="form-row {% if f.type == 'textarea' %}wide{% endif %}">
+        {% if f.type == 'bool' %}
+          <label class="check">
+            <input type="checkbox" name="{{ f.name }}" value="1" {% if value in (1, '1', True) %}checked{% endif %}>
+            {{ f.label }}
+          </label>
+        {% else %}
+          <label for="{{ f.name }}">{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</label>
+          {% if f.type == 'textarea' %}
+            <textarea id="{{ f.name }}" name="{{ f.name }}" rows="3">{{ value }}</textarea>
+          {% elif f.type == 'enum' %}
+            <select id="{{ f.name }}" name="{{ f.name }}" {% if f.required %}data-required{% endif %}>
+              {% if not f.required %}<option value="">— none —</option>{% endif %}
+              {% for opt in f.options %}
+                <option value="{{ opt }}" {% if opt == value %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          {% elif f.type == 'fk' %}
+            <select id="{{ f.name }}" name="{{ f.name }}" {% if f.required %}data-required{% endif %}>
+              <option value="">{{ '— choose —' if f.required else '— none —' }}</option>
+              {% for opt in options[f.name] %}
+                <option value="{{ opt.value }}" {% if opt.value|string == value|string %}selected{% endif %}>{{ opt.label }}</option>
+              {% endfor %}
+            </select>
+          {% elif f.type == 'password' %}
+            <input id="{{ f.name }}" name="{{ f.name }}" type="password" autocomplete="new-password"
+                   placeholder="{{ 'At least 8 characters' if is_new else 'Leave empty to keep the current password' }}">
+          {% elif f.type == 'datetime' %}
+            <input id="{{ f.name }}" name="{{ f.name }}" type="datetime-local" step="1" value="{{ value }}" {% if f.required %}data-required{% endif %}>
+          {% elif f.type in ('int', 'decimal') %}
+            <input id="{{ f.name }}" name="{{ f.name }}" type="number" value="{{ value }}" inputmode="decimal"
+                   step="{{ f.step or ('1' if f.type == 'int' else 'any') }}"
+                   {% if f.min is not none %}min="{{ f.min }}"{% endif %}
+                   {% if f.max is not none %}max="{{ f.max }}"{% endif %}
+                   {% if f.required %}data-required{% endif %}>
+          {% else %}
+            <input id="{{ f.name }}" name="{{ f.name }}" value="{{ value }}"
+                   {% if f.maxlength %}maxlength="{{ f.maxlength }}"{% endif %} {% if f.required %}data-required{% endif %}>
+          {% endif %}
+        {% endif %}
+        {% if f.help %}<small class="help">{{ f.help }}</small>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary">{{ icon('check', 16) }} {{ 'Create' if is_new else 'Save changes' }}</button>
+      <a class="btn btn-light" href="{{ url_for('list_records', key=key) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
