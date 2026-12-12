@@ -23,15 +23,11 @@ window.DMS = window.DMS || {};
     }
     var map = L.map(el, { scrollWheelZoom: !!options.scrollZoom, zoomControl: true })
       .setView([37.6, 37.6], options.zoom || 6);
-    function tileUrl() {
-      var dark = document.documentElement.getAttribute("data-theme") === "dark";
-      return "https://{s}.basemaps.cartocdn.com/" + (dark ? "dark_all" : "rastertiles/voyager") + "/{z}/{x}/{y}{r}.png";
-    }
-    var tiles = L.tileLayer(tileUrl(), {
-      maxZoom: 18, subdomains: "abcd",
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    // OpenStreetMap tiles: free, no API key needed
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
-    document.addEventListener("themechange", function () { tiles.setUrl(tileUrl()); });
 
     var bounds = [];
     var shelterLayer = L.layerGroup().addTo(map);
