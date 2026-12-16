@@ -5,8 +5,7 @@ Instructor: Prof. Dr. Melike Şah Direkoğlu
 
 A database and web application for managing the response to the **6 February 2023 Kahramanmaraş earthquakes** in Türkiye: disasters, affected locations, shelters, victims, relief resources and their allocation, with role-based users.
 
-**Live application:** _link added after deployment (Railway)_
-
+*Live application:* [Disaster Management System — Railway](https://disaster-management-system-production-dabf50fd.up.railway.app)
 ---
 #TEAM 
 
@@ -149,3 +148,61 @@ Running `01_schema.sql` again empties the tables, so run `02_sample_data.sql` ag
 1. Do **not** change table or column names without telling the database owner (Member 1).
 2. Each member commits their **own** work from their **own** GitHub account.
 3. Never commit real passwords (`.env` is ignored by `.gitignore`).
+
+
+## Member 5 — Cloud Deployment and GitHub Documentation
+
+*Kamila Kabylbek — 22305410*
+
+### Railway Deployment
+
+The Disaster Management System was deployed on Railway using a Python Flask web service connected to a cloud-hosted MySQL database.
+
+- Created and configured the Railway production environment.
+- Provisioned the MySQL database service and persistent storage.
+- Imported the database schema, sample data, stored functions, procedures and triggers.
+- Executed SQL management queries to verify database connectivity.
+- Connected the GitHub repository to Railway.
+- Configured database environment variables securely.
+- Deployed the web application and verified access through its public URL.
+- Prepared deployment and application testing documentation.
+
+### Deployment Architecture
+
+GitHub → Railway (Python Flask application) → MySQL database
+
+![Railway Architecture](docs/screenshots/01_railway_architecture.png)
+
+![Successful Deployment](docs/screenshots/02_railway_deployment_success.png)
+
+### Application Testing
+
+| Test | Result |
+|---|---|
+| Admin login and dashboard | Passed |
+| Coordinator login and dashboard | Passed |
+| Field Staff login and dashboard | Passed |
+| Viewer login and dashboard | Passed |
+| Viewer interface restrictions | Verified |
+| Create disaster record | Passed |
+| Update disaster record | Passed |
+| Delete disaster record | Tested |
+| Cloud database connectivity | Passed |
+
+### Testing and Deployment Evidence
+
+- [Admin Dashboard](docs/screenshots/03_admin_dashboard.png)
+- [Coordinator Dashboard](docs/screenshots/04_coordinator_dashboard.png)
+- [Field Staff Dashboard](docs/screenshots/05_field_staff_dashboard.png)
+- [Viewer Dashboard](docs/screenshots/06_viewer_dashboard.png)
+- [Viewer Permissions](docs/screenshots/07_viewer_permissions.png)
+- [CRUD — Insert](docs/screenshots/08_crud_insert.png)
+- [CRUD — Update](docs/screenshots/09_crud_update.png)
+- [CRUD — Delete](docs/screenshots/10_crud_delete.png)
+- [Railway MySQL Database](docs/screenshots/11_railway_mysql_database.png)
+- [Environment Variables](docs/screenshots/12_railway_environment_variables.png)
+- [Application Login Page](docs/screenshots/13_application_login_page.png)
+
+### Live Application
+
+[Open Disaster Management System](https://disaster-management-system-production-dabf50fd.up.railway.app)
