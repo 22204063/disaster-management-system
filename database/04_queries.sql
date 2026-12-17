@@ -142,4 +142,95 @@ WHERE v.shelter_id IS NULL
   AND v.disaster_id IN (
       SELECT disaster_id FROM disasters WHERE status <> 'Resolved'
   )
-ORDER BY FIELD(v.health_status, 'Critical', 'Missing', 'Deceased'), v.victim_id;
+ORDER BY FIELD(v.health_status, 'Critical', 'Missing', 'Deceased'), v.victim_id; 
+
+-- View: active_disasters
+-- Displays disasters with an Active, Ongoing, or Critical status,
+-- ordered from most recently created to oldest.
+CREATE VIEW active_disasters AS
+SELECT
+    disaster_id,
+    title,
+    disaster_type,
+    severity,
+    location_id ,
+    created_at
+FROM disasters
+WHERE status IN ('Active', 'Ongoing', 'Critical')
+ORDER BY created_at DESC;
+
+-- View: disaster_summary_by_location
+-- Summarizes total disasters, active disasters, and total recorded victims per location_id,
+-- using a LEFT JOIN so locations with zero victims still appear.
+CREATE  VIEW disaster_summary_by_location AS
+SELECT
+    d.location_id,
+    COUNT(DISTINCT d.disaster_id) AS total_disasters,
+    COUNT(DISTINCT CASE WHEN d.status = 'Active' THEN d.disaster_id END) AS active_disasters,
+    COUNT(v.victim_id) AS total_victims
+FROM disasters d
+LEFT JOIN victims v
+    ON d.disaster_id = v.disaster_id
+GROUP BY d.location_id;
+
+-- Query: Retrieves locations that currently have active disasters,
+-- ordered from highest to lowest total victim count.
+SELECT
+    location_id,
+    total_disasters,
+    active_disasters,
+    total_victims
+FROM disaster_summary_by_location
+WHERE active_disasters > 0
+ORDER BY total_victims DESC;
+
+-- Query: Retrieves all locations from the summary view (including those
+-- without active disasters), ordered from highest to lowest total victim count.
+ SELECT *
+FROM disaster_summary_by_location
+ORDER BY total_victims DESC;
+ 
+
+-- Retrieve all in-stock Medical resources, including the total value
+-- (quantity_available * unit_cost) for each item, ordered alphabetically by name.
+SELECT
+    resource_id,
+    name,
+    unit,
+    quantity_available,
+    unit_cost,
+    (quantity_available * unit_cost) AS line_total_value
+FROM resources
+WHERE category = 'Medical'
+  AND quantity_available > 0
+ORDER BY name ASC;
+
+--List the top 10 most expensive resources based on unit_cost
+-- along with their category, unit, and available stock.
+
+SELECT
+    resource_id,
+    name,
+    category,
+    unit,
+    unit_cost,
+    quantity_available
+FROM resources
+ORDER BY unit_cost DESC
+LIMIT 10;
+
+--Search for resources whose name contains the keyword 'blanket'
+-- to check stock levels, unit details, and cost.
+
+SELECT
+    resource_id,
+    name,
+    category,
+    unit,
+    quantity_available,
+    unit_cost
+FROM resources
+WHERE name LIKE '%blanket%';
+
+
+
