@@ -192,11 +192,13 @@ BEGIN
 
     IF IFNULL(@dms_seeding, 0) <> 1 THEN
 
-        IF NOT (NEW.shelter_id <=> OLD.shelter_id) THEN
+        -- Missing or deceased people never keep a shelter place,
+        -- even when only the health status is changed
+        IF NEW.health_status IN ('Missing', 'Deceased') THEN
+            SET NEW.shelter_id = NULL;
+        END IF;
 
-            IF NEW.health_status IN ('Missing', 'Deceased') THEN
-                SET NEW.shelter_id = NULL;
-            END IF;
+        IF NOT (NEW.shelter_id <=> OLD.shelter_id) THEN
 
             IF NEW.shelter_id IS NOT NULL THEN
 
@@ -522,10 +524,11 @@ CREATE PROCEDURE sp_register_victim(
 BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
-        ROLLBACK;
-        SET p_victim_id = NULL;
+        -- read the error text FIRST: any other statement clears it
         GET DIAGNOSTICS CONDITION 1
             @error_text = MESSAGE_TEXT;
+        ROLLBACK;
+        SET p_victim_id = NULL;
         SET p_message = CONCAT('ERROR: ', @error_text);
     END;
 
@@ -574,9 +577,10 @@ BEGIN
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
-        ROLLBACK;
+        -- read the error text FIRST: any other statement clears it
         GET DIAGNOSTICS CONDITION 1
             @error_text = MESSAGE_TEXT;
+        ROLLBACK;
         SET p_message = CONCAT('ERROR: ', @error_text);
     END;
 
@@ -623,10 +627,11 @@ CREATE PROCEDURE sp_allocate_resource(
 BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
-        ROLLBACK;
-        SET p_allocation_id = NULL;
+        -- read the error text FIRST: any other statement clears it
         GET DIAGNOSTICS CONDITION 1
             @error_text = MESSAGE_TEXT;
+        ROLLBACK;
+        SET p_allocation_id = NULL;
         SET p_message = CONCAT('ERROR: ', @error_text);
     END;
 
@@ -673,8 +678,10 @@ BEGIN
         d.disaster_id,
         d.title,
         d.disaster_type,
+        d.magnitude,
         d.severity,
         d.status,
+        d.started_at,
         l.country,
         l.province,
         l.district,
@@ -719,9 +726,10 @@ BEGIN
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
-        ROLLBACK;
+        -- read the error text FIRST: any other statement clears it
         GET DIAGNOSTICS CONDITION 1
             @error_text = MESSAGE_TEXT;
+        ROLLBACK;
         SET p_message = CONCAT('ERROR: ', @error_text);
     END;
 
@@ -763,15 +771,171 @@ BEGIN
         END IF;
     END IF;
 END$$
+
+
+-- ============================================================
+-- SECTION 5: CURSOR PROCEDURES
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- PROCEDURE 6: sp_low_stock_report  (CURSOR)
+-- Walks through every resource with a CURSOR and works out how
+-- much of the stock that was received is still in the warehouse:
+--   received = quantity_available + everything already allocated
+--   left_pct = quantity_available * 100 / received
+-- Resources whose left_pct is below p_threshold_pct are written
+-- to a temporary table with a priority (CRITICAL below 20 %,
+-- otherwise LOW) and returned as a result set.
+-- Example: CALL sp_low_stock_report(60, @n, @msg); SELECT @n, @msg;
+-- ------------------------------------------------------------
+
+DROP PROCEDURE IF EXISTS sp_low_stock_report$$
+
+CREATE PROCEDURE sp_low_stock_report(
+    IN  p_threshold_pct INT,
+    OUT p_low_count     INT,
+    OUT p_message       VARCHAR(255)
+)
+BEGIN
+    DECLARE v_done      INT DEFAULT 0;
+    DECLARE v_id        INT;
+    DECLARE v_name      VARCHAR(100);
+    DECLARE v_category  VARCHAR(20);
+    DECLARE v_available INT;
+    DECLARE v_sent      INT;
+    DECLARE v_left_pct  DECIMAL(5,1);
+
+    -- 1. the cursor: one row per resource with the quantity already sent
+    DECLARE cur_resources CURSOR FOR
+        SELECT r.resource_id, r.name, r.category, r.quantity_available,
+               COALESCE(SUM(ra.quantity), 0) AS sent
+          FROM resources r
+          LEFT JOIN resource_allocations ra ON ra.resource_id = r.resource_id
+         GROUP BY r.resource_id, r.name, r.category, r.quantity_available
+         ORDER BY r.resource_id;
+
+    -- 2. when FETCH finds no more rows, set v_done = 1
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
+
+    IF p_threshold_pct IS NULL OR p_threshold_pct < 1 OR p_threshold_pct > 100 THEN
+        SET p_low_count = NULL;
+        SET p_message   = 'ERROR: The threshold must be between 1 and 100.';
+    ELSE
+        DROP TEMPORARY TABLE IF EXISTS tmp_low_stock;
+        CREATE TEMPORARY TABLE tmp_low_stock (
+            resource_id   INT,
+            resource      VARCHAR(100),
+            category      VARCHAR(20),
+            in_stock      INT,
+            already_sent  INT,
+            left_pct      DECIMAL(5,1),
+            priority      VARCHAR(10)
+        );
+
+        SET p_low_count = 0;
+
+        -- 3. open the cursor and process the rows one by one
+        OPEN cur_resources;
+        read_loop: LOOP
+            FETCH cur_resources INTO v_id, v_name, v_category, v_available, v_sent;
+            IF v_done = 1 THEN
+                LEAVE read_loop;
+            END IF;
+
+            IF v_available + v_sent > 0 THEN
+                SET v_left_pct = ROUND(v_available * 100 / (v_available + v_sent), 1);
+
+                IF v_left_pct < p_threshold_pct THEN
+                    INSERT INTO tmp_low_stock
+                    VALUES (v_id, v_name, v_category, v_available, v_sent, v_left_pct,
+                            IF(v_left_pct < 20, 'CRITICAL', 'LOW'));
+                    SET p_low_count = p_low_count + 1;
+                END IF;
+            END IF;
+        END LOOP;
+        -- 4. close the cursor
+        CLOSE cur_resources;
+
+        SELECT * FROM tmp_low_stock ORDER BY left_pct, resource;
+        DROP TEMPORARY TABLE IF EXISTS tmp_low_stock;
+
+        SET p_message = CONCAT(p_low_count, ' resource(s) have less than ',
+                               p_threshold_pct, '% of their stock left.');
+    END IF;
+END$$
+
+
+-- ------------------------------------------------------------
+-- PROCEDURE 7: sp_refresh_shelter_status  (CURSOR + UPDATE)
+-- Walks through every shelter that is not Closed with a CURSOR
+-- and corrects its status from the real numbers:
+--   occupancy >= capacity  -> 'Full'
+--   otherwise              -> 'Open'
+-- Every change is written to audit_log. Useful after data was
+-- loaded or edited directly, without the triggers.
+-- Example: CALL sp_refresh_shelter_status(@msg); SELECT @msg;
+-- ------------------------------------------------------------
+
+DROP PROCEDURE IF EXISTS sp_refresh_shelter_status$$
+
+CREATE PROCEDURE sp_refresh_shelter_status(
+    OUT p_message VARCHAR(255)
+)
+BEGIN
+    DECLARE v_done       INT DEFAULT 0;
+    DECLARE v_id         INT;
+    DECLARE v_name       VARCHAR(100);
+    DECLARE v_capacity   INT;
+    DECLARE v_occupancy  INT;
+    DECLARE v_status     VARCHAR(10);
+    DECLARE v_new_status VARCHAR(10);
+    DECLARE v_checked    INT DEFAULT 0;
+    DECLARE v_changed    INT DEFAULT 0;
+
+    DECLARE cur_shelters CURSOR FOR
+        SELECT shelter_id, name, capacity, current_occupancy, status
+          FROM shelters
+         WHERE status <> 'Closed'
+         ORDER BY shelter_id;
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        GET DIAGNOSTICS CONDITION 1 @error_text = MESSAGE_TEXT;
+        ROLLBACK;
+        SET p_message = CONCAT('ERROR: ', @error_text);
+    END;
+
+    START TRANSACTION;
+
+    OPEN cur_shelters;
+    shelter_loop: LOOP
+        FETCH cur_shelters INTO v_id, v_name, v_capacity, v_occupancy, v_status;
+        IF v_done = 1 THEN
+            LEAVE shelter_loop;
+        END IF;
+
+        SET v_checked    = v_checked + 1;
+        SET v_new_status = IF(v_occupancy >= v_capacity, 'Full', 'Open');
+
+        IF v_new_status <> v_status THEN
+            UPDATE shelters SET status = v_new_status WHERE shelter_id = v_id;
+
+            INSERT INTO audit_log (table_name, action, record_id, details)
+            VALUES ('shelters', 'UPDATE', v_id,
+                    CONCAT('Status corrected: ', v_status, ' -> ', v_new_status,
+                           ' (', v_occupancy, '/', v_capacity, ')'));
+
+            SET v_changed = v_changed + 1;
+        END IF;
+    END LOOP;
+    CLOSE cur_shelters;
+
+    COMMIT;
+
+    SET p_message = CONCAT(v_checked, ' shelter(s) checked, ', v_changed, ' status(es) corrected.');
+END$$
+
+
 DELIMITER ;
-
-
-
-
-
-
-
-
-
-
-

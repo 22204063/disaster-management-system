@@ -115,7 +115,7 @@ def main():
         with conn.cursor() as cur:
             cur.execute("USE disaster_management")
             cur.execute("""SELECT
-                (SELECT COUNT(*) FROM information_schema.TABLES   WHERE TABLE_SCHEMA = 'disaster_management') AS tables_,
+                (SELECT COUNT(*) FROM information_schema.TABLES   WHERE TABLE_SCHEMA = 'disaster_management' AND TABLE_TYPE = 'BASE TABLE') AS tables_,
                 (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'disaster_management') AS routines,
                 (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'disaster_management') AS triggers,
                 (SELECT COUNT(*) FROM disasters) AS disasters,
@@ -123,7 +123,7 @@ def main():
             check = cur.fetchone()
     print(f"\nDone in {time.time() - start:.1f} s: {check['tables_']} tables, {check['routines']} functions/procedures, "
           f"{check['triggers']} triggers, {check['disasters']} disasters, {check['victims']} victims.")
-    ok = (check["tables_"], check["routines"], check["triggers"]) == (9, 8, 11)
+    ok = (check["tables_"], check["routines"], check["triggers"]) == (9, 10, 11)
     print("Everything is in place." if ok else "WARNING: some objects are missing - check the messages above.")
     return 0 if ok else 1
 

@@ -924,7 +924,8 @@ def create_victim(values):
         [values["full_name"], values["age"], values["gender"], values["health_status"],
          values["disaster_id"], values["shelter_id"]],
         ["@vid AS victim_id", "@msg AS message"])
-    return (row["victim_id"] is not None), row["message"].replace("ERROR: ", "")
+    message = (row or {}).get("message") or "ERROR: The database did not return a result. Please try again."
+    return (row or {}).get("victim_id") is not None, message.replace("ERROR: ", "")
 
 
 def create_allocation(values):
@@ -934,7 +935,8 @@ def create_allocation(values):
         [values["resource_id"], values["disaster_id"], values["shelter_id"],
          values["quantity"], session["user_id"], values["notes"]],
         ["@aid AS allocation_id", "@msg AS message"])
-    return (row["allocation_id"] is not None), row["message"].replace("ERROR: ", "")
+    message = (row or {}).get("message") or "ERROR: The database did not return a result. Please try again."
+    return (row or {}).get("allocation_id") is not None, message.replace("ERROR: ", "")
 
 
 @app.route("/manage/<key>/<int:record_id>/edit", methods=["GET", "POST"])
@@ -1011,7 +1013,7 @@ def disaster_summary(disaster_id):
 @roles_required(ADMIN, COORD)
 def close_disaster(disaster_id):
     row = db.call_procedure_with_out("CALL sp_close_disaster(%s, @msg)", [disaster_id], ["@msg AS message"])
-    message = row["message"]
+    message = (row or {}).get("message") or "ERROR: The database did not return a result. Please try again."
     flash(message.replace("ERROR: ", ""), "danger" if message.startswith("ERROR") else "success")
     return redirect(url_for("disaster_summary", disaster_id=disaster_id))
 
@@ -1034,7 +1036,7 @@ def transfer_victim(victim_id):
         else:
             row = db.call_procedure_with_out("CALL sp_transfer_victim(%s, %s, @msg)",
                                              [victim_id, new_shelter], ["@msg AS message"])
-            message = row["message"]
+            message = (row or {}).get("message") or "ERROR: The database did not return a result. Please try again."
             if message.startswith("ERROR"):
                 flash(message.replace("ERROR: ", ""), "danger")
             else:

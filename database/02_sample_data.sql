@@ -16,17 +16,14 @@
 --
 --  FICTIONAL DATA (to protect personal privacy)
 --   * Victims and shelter names are fictional / simulated.
---   * User accounts carry the project team's names (demo passwords).
+--   * User accounts carry the project team's names.
 --   * Shelter occupancy figures and stock levels are simulated.
 --
---  DEMO LOGIN ACCOUNTS (passwords are stored as secure scrypt hashes)
---   username     password      role
---   hafiza.alizada Admin@2026    Admin
---   maiwand        Coord@2026    Coordinator
---   kamila         Coord@2026    Coordinator
---   aitegin        Field@2026    Field Staff
---   alexandra      Field@2026    Field Staff
---   viewer.ngo     Viewer@2026   Viewer
+--  USER ACCOUNTS
+--   hafiza.alizada (Admin), maiwand and kamila (Coordinator),
+--   aitegin and alexandra (Field Staff), viewer.ngo (Viewer).
+--   Passwords are stored only as secure scrypt hashes and are not
+--   written in this file.
 -- =====================================================================
 
 SET NAMES utf8mb4;

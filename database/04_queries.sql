@@ -142,12 +142,12 @@ WHERE v.shelter_id IS NULL
   AND v.disaster_id IN (
       SELECT disaster_id FROM disasters WHERE status <> 'Resolved'
   )
-ORDER BY FIELD(v.health_status, 'Critical', 'Missing', 'Deceased'), v.victim_id; 
+ORDER BY FIELD(v.health_status, 'Critical', 'Missing', 'Deceased'), v.victim_id;
 
 -- View: active_disasters
--- Displays disasters with an Active, Ongoing, or Critical status,
--- ordered from most recently created to oldest.
-CREATE VIEW active_disasters AS
+-- Displays disasters that are not resolved yet (status Active or
+-- Contained), ordered from most recently created to oldest.
+CREATE OR REPLACE VIEW active_disasters AS
 SELECT
     disaster_id,
     title,
@@ -156,13 +156,13 @@ SELECT
     location_id ,
     created_at
 FROM disasters
-WHERE status IN ('Active', 'Ongoing', 'Critical')
+WHERE status IN ('Active', 'Contained')
 ORDER BY created_at DESC;
 
 -- View: disaster_summary_by_location
 -- Summarizes total disasters, active disasters, and total recorded victims per location_id,
 -- using a LEFT JOIN so locations with zero victims still appear.
-CREATE  VIEW disaster_summary_by_location AS
+CREATE OR REPLACE VIEW disaster_summary_by_location AS
 SELECT
     d.location_id,
     COUNT(DISTINCT d.disaster_id) AS total_disasters,
@@ -186,10 +186,10 @@ ORDER BY total_victims DESC;
 
 -- Query: Retrieves all locations from the summary view (including those
 -- without active disasters), ordered from highest to lowest total victim count.
- SELECT *
+SELECT *
 FROM disaster_summary_by_location
 ORDER BY total_victims DESC;
- 
+
 
 -- Retrieve all in-stock Medical resources, including the total value
 -- (quantity_available * unit_cost) for each item, ordered alphabetically by name.
@@ -205,7 +205,7 @@ WHERE category = 'Medical'
   AND quantity_available > 0
 ORDER BY name ASC;
 
---List the top 10 most expensive resources based on unit_cost
+-- List the top 10 most expensive resources based on unit_cost
 -- along with their category, unit, and available stock.
 
 SELECT
@@ -219,7 +219,7 @@ FROM resources
 ORDER BY unit_cost DESC
 LIMIT 10;
 
---Search for resources whose name contains the keyword 'blanket'
+-- Search for resources whose name contains the keyword 'blanket'
 -- to check stock levels, unit details, and cost.
 
 SELECT
@@ -232,5 +232,139 @@ SELECT
 FROM resources
 WHERE name LIKE '%blanket%';
 
+-- Query: Use the active_disasters view
+SELECT * FROM active_disasters;
 
 
+-- ============================================================
+-- ADVANCED QUERIES (MySQL 8: CTE, window functions,
+-- correlated subqueries, EXISTS / NOT EXISTS)
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- QUERY 9: Ranking of shelters inside each province
+-- CTE (WITH), window function RANK() OVER (PARTITION BY ...)
+-- Management question: which shelter is under the most pressure
+-- in every province?
+-- ------------------------------------------------------------
+WITH shelter_load AS (
+    SELECT l.province,
+           s.name AS shelter,
+           s.capacity,
+           s.current_occupancy,
+           ROUND(s.current_occupancy * 100 / s.capacity, 1) AS occupancy_pct
+    FROM shelters s
+    JOIN locations l ON l.location_id = s.location_id
+    WHERE s.status <> 'Closed'
+)
+SELECT province,
+       shelter,
+       occupancy_pct,
+       RANK() OVER (PARTITION BY province ORDER BY occupancy_pct DESC) AS rank_in_province,
+       ROUND(AVG(occupancy_pct) OVER (PARTITION BY province), 1)       AS province_avg_pct
+FROM shelter_load
+ORDER BY province, rank_in_province;
+
+-- ------------------------------------------------------------
+-- QUERY 10: Running total of aid sent for the main earthquake
+-- Window function SUM() OVER (ORDER BY ...) = cumulative total
+-- Management question: how fast did the aid value grow day by day?
+-- ------------------------------------------------------------
+SELECT DATE(a.allocated_at)                         AS day,
+       COUNT(*)                                     AS deliveries,
+       SUM(a.quantity * r.unit_cost)                AS value_that_day_usd,
+       SUM(SUM(a.quantity * r.unit_cost))
+           OVER (ORDER BY DATE(a.allocated_at))     AS running_total_usd
+FROM resource_allocations a
+JOIN resources r ON r.resource_id = a.resource_id
+WHERE a.disaster_id = 1
+GROUP BY DATE(a.allocated_at)
+ORDER BY day;
+
+-- ------------------------------------------------------------
+-- QUERY 11: For every disaster, the shelter that received the
+-- most aid value
+-- Derived table + correlated subquery with MAX
+-- ------------------------------------------------------------
+SELECT t.disaster,
+       t.shelter,
+       t.aid_value_usd
+FROM (
+    SELECT d.disaster_id,
+           d.title AS disaster,
+           s.name  AS shelter,
+           SUM(a.quantity * r.unit_cost) AS aid_value_usd
+    FROM resource_allocations a
+    JOIN disasters d ON d.disaster_id = a.disaster_id
+    JOIN shelters  s ON s.shelter_id  = a.shelter_id
+    JOIN resources r ON r.resource_id = a.resource_id
+    GROUP BY d.disaster_id, d.title, s.shelter_id, s.name
+) AS t
+WHERE t.aid_value_usd = (
+    SELECT MAX(x.total)
+    FROM (
+        SELECT a2.disaster_id, SUM(a2.quantity * r2.unit_cost) AS total
+        FROM resource_allocations a2
+        JOIN resources r2 ON r2.resource_id = a2.resource_id
+        WHERE a2.shelter_id IS NOT NULL
+        GROUP BY a2.disaster_id, a2.shelter_id
+    ) AS x
+    WHERE x.disaster_id = t.disaster_id
+)
+ORDER BY t.aid_value_usd DESC;
+
+-- ------------------------------------------------------------
+-- QUERY 12: Open shelters that have people but have NOT received
+-- any medical supplies yet
+-- Correlated subquery with NOT EXISTS + EXISTS
+-- ------------------------------------------------------------
+SELECT s.shelter_id,
+       s.name AS shelter,
+       l.province,
+       s.current_occupancy AS people
+FROM shelters s
+JOIN locations l ON l.location_id = s.location_id
+WHERE s.status <> 'Closed'
+  AND EXISTS (SELECT 1 FROM victims v WHERE v.shelter_id = s.shelter_id)
+  AND NOT EXISTS (
+        SELECT 1
+        FROM resource_allocations a
+        JOIN resources r ON r.resource_id = a.resource_id
+        WHERE a.shelter_id = s.shelter_id
+          AND r.category = 'Medical'
+  )
+ORDER BY people DESC;
+
+
+-- ------------------------------------------------------------
+-- QUERY 13 (Alexandra Mwemena): Disasters with more recorded victims
+-- than the average disaster
+-- 2 LEFT JOINs, GROUP BY, HAVING with a nested subquery, AVG
+-- ------------------------------------------------------------
+SELECT
+    d.disaster_id,
+    d.title,
+    l.district,                    -- Name from locations table instead of ID
+    d.severity,
+    d.status,
+    COUNT(v.victim_id) AS recorded_victims
+FROM disasters d
+LEFT JOIN locations l ON d.location_id = l.location_id   -- Bring in the location name
+LEFT JOIN victims v   ON d.disaster_id = v.disaster_id   -- Count victims per disaster
+GROUP BY
+    d.disaster_id,
+    d.title,
+    l.district,                    -- Must match non-aggregated SELECT columns
+    d.severity,
+    d.status
+HAVING COUNT(v.victim_id) > (
+    -- Average victim count across all disasters
+    SELECT AVG(victim_total)
+    FROM (
+        SELECT COUNT(victim_id) AS victim_total
+        FROM disasters d2
+        LEFT JOIN victims v2 ON d2.disaster_id = v2.disaster_id
+        GROUP BY d2.disaster_id
+    ) AS per_disaster_counts
+)
+ORDER BY recorded_victims DESC;

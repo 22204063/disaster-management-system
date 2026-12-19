@@ -31,7 +31,7 @@
 
 <section class="card">
   <dl class="kv">
-    <dt>Location</dt><dd>{{ info.location }}</dd>
+    <dt>Location</dt><dd>{{ info.location or ((info.province or '') ~ (' / ' ~ info.district if info.district else '')) or '—' }}</dd>
     <dt>Started (UTC)</dt><dd>{{ info.started_at|show }}</dd>
   </dl>
 </section>
@@ -44,7 +44,7 @@
       <tbody>
       {% for r in by_health %}
         <tr><td><span class="badge badge-{{ r.health_status|lower }}">{{ r.health_status }}</span></td>
-            <td class="num">{{ r.victims }}</td></tr>
+            <td class="num">{{ r.get('victims', r.get('victim_count')) }}</td></tr>
       {% else %}<tr><td colspan="2" class="empty-state">No victims registered.</td></tr>{% endfor %}
       </tbody>
     </table>
@@ -56,7 +56,7 @@
       <tbody>
       {% for r in by_category %}
         <tr><td class="strong">{{ r.category }}</td><td class="num">{{ r.total_quantity|show }}</td>
-            <td class="num">{{ r.total_cost_usd|show }}</td></tr>
+            <td class="num">{{ r.get('total_cost_usd', r.get('total_cost'))|show }}</td></tr>
       {% else %}<tr><td colspan="3" class="empty-state">No aid allocated yet.</td></tr>{% endfor %}
       </tbody>
     </table>
