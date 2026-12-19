@@ -92,7 +92,7 @@
 
 <div class="toasts" role="status" aria-live="polite">
   {% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages if session.user_id or category != 'danger' or request.endpoint != 'login' %}
+    {% for category, message in messages if session.user_id or request.endpoint not in ('login', 'register', 'forgot_password') %}
       <div class="toast toast-{{ category }}" {% if category in ('success', 'info') %}data-autohide{% endif %}>
         {{ icon({'success': 'check', 'danger': 'alert', 'warning': 'alert'}.get(category, 'info')) }}
         <div class="msg">{{ message }}</div>

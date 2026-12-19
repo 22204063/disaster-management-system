@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Forgot password{% endblock %}
+{% block public %}
+<div class="login-page">
+{% include "_auth_art.html" %}
+  <section class="login-form-side">
+    <div class="login-card">
+      <h2>Forgot your password?</h2>
+      <p class="lead">Enter your username or email. The administrator will be notified and will give you a
+        temporary password. After you sign in, change it on the <b>My account</b> page.</p>
+      {% include "_auth_alerts.html" %}
+      <form method="post" novalidate data-validate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="identifier">Username or email</label>
+          <input id="identifier" name="identifier" maxlength="100" required data-required autofocus
+                 autocomplete="username" autocapitalize="none" spellcheck="false">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">{{ icon('mail', 16) }} Send request</button>
+      </form>
+      <p class="auth-switch"><a href="{{ url_for('login') }}">← Back to sign in</a></p>
+      {% include "_auth_footer.html" %}
+    </div>
+  </section>
+</div>
+{% endblock %}

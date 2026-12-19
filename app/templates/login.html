@@ -2,47 +2,41 @@
 {% block title %}Sign in{% endblock %}
 {% block public %}
 <div class="login-page">
-  <section class="login-art" aria-hidden="false">
-    <div class="brand">
-      <span class="brand-logo">{{ icon('activity', 22) }}</span>
-      <span><strong>DMS Türkiye</strong><small>Disaster Management System</small></span>
-    </div>
-    <svg class="wave" viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true">
-      <polyline class="seismo-line" style="stroke-dasharray:1600;stroke-dashoffset:1600;animation-duration:4s"
-        points="0,80 90,80 110,70 125,92 140,80 230,80 245,40 258,128 270,12 284,150 298,30 312,118 326,52 340,104 356,66 372,92 390,80 470,80 486,60 500,108 514,48 528,100 544,70 560,86 580,80 650,80 664,72 676,90 690,80 800,80"/>
-    </svg>
-    <h1>Coordinating relief for the 2023 Kahramanmaraş earthquakes</h1>
-    <p>Track disasters, shelters, victims and relief supplies across the 11 affected provinces, in one secure system.</p>
-    <div class="facts">
-      <div class="fact"><b>Mw 7.8</b><span>Pazarcık · 01:17 UTC</span></div>
-      <div class="fact"><b>Mw 7.5</b><span>Elbistan · 9 hours later</span></div>
-      <div class="fact"><b>11</b><span>provinces affected</span></div>
-    </div>
-  </section>
-
+{% include "_auth_art.html" %}
   <section class="login-form-side">
     <div class="login-card">
-      <h2>Welcome back</h2>
-      <p class="lead">Sign in with your staff account to continue.</p>
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages if category == 'danger' %}
-          <div class="inline-alert" role="alert">{{ icon('alert') }} <span>{{ message }}</span></div>
-        {% endfor %}
-      {% endwith %}
-      <form method="post" autocomplete="off" data-validate>
+      <h2>Sign in</h2>
+      <p class="lead">Use your DMS Türkiye staff account.</p>
+      {% include "_auth_alerts.html" %}
+      <form method="post" novalidate data-validate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
-          <label for="username">Username</label>
-          <input id="username" name="username" maxlength="50" autofocus data-required placeholder="Your username">
+          <label for="username">Username or email</label>
+          <input id="username" name="username" value="{{ username }}" maxlength="100" required data-required
+                 autocomplete="username" autocapitalize="none" spellcheck="false" {% if not username %}autofocus{% endif %}>
         </div>
         <div class="field">
-          <label for="password">Password</label>
-          <input id="password" name="password" type="password" data-required placeholder="••••••••">
+          <div class="label-row">
+            <label for="password">Password</label>
+            <a class="link-small" href="{{ url_for('forgot_password') }}">Forgot password?</a>
+          </div>
+          <div class="password-wrap">
+            <input id="password" name="password" type="password" maxlength="128" required data-required
+                   autocomplete="current-password" data-capslock {% if username %}autofocus{% endif %}>
+            <button type="button" class="pw-toggle" data-action="toggle-password" data-target="password"
+                    aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+          <p class="caps-warning" hidden>{{ icon('alert', 14) }} Caps Lock is on</p>
         </div>
-        <button class="btn btn-primary btn-block">{{ icon('lock', 16) }} Sign in</button>
+        <button type="submit" class="btn btn-primary btn-block">{{ icon('lock', 16) }} Sign in</button>
       </form>
 
-      <p class="login-note">{{ icon('shield', 14) }} Authorised staff only. Accounts are created by the system administrator.</p>
+      <div class="auth-divider"><span>New to DMS Türkiye?</span></div>
+      <a class="btn btn-light btn-block" href="{{ url_for('register') }}">Request access</a>
+
+      <p class="login-note">{{ icon('shield', 14) }} Authorised staff only. All sign-ins are protected and
+        an account is locked for 5 minutes after 5 wrong passwords.</p>
+      {% include "_auth_footer.html" %}
     </div>
   </section>
 </div>

@@ -14,6 +14,25 @@
      urgent cases and relief delivered.</p>
 </section>
 
+{% if admin_notes and (admin_notes.pending or admin_notes.resets) %}
+<div class="admin-notes">
+  {% if admin_notes.pending %}
+  <a class="admin-note" href="{{ url_for('list_records', key='users') }}">
+    {{ icon('users', 18) }}
+    <span><b>{{ admin_notes.pending }} account request{{ 's' if admin_notes.pending != 1 }}</b> waiting for approval.
+      Open the user, choose the role and tick <i>Account active</i>.</span>
+  </a>
+  {% endif %}
+  {% if admin_notes.resets %}
+  <a class="admin-note" href="{{ url_for('audit_log') }}">
+    {{ icon('lock', 18) }}
+    <span><b>{{ admin_notes.resets }} password reset request{{ 's' if admin_notes.resets != 1 }}</b> in the last 7 days.
+      Set a temporary password on the Users screen.</span>
+  </a>
+  {% endif %}
+</div>
+{% endif %}
+
 <div class="kpis">
   <div class="card kpi tone-orange">
     <div class="kpi-icon">{{ icon('activity', 20) }}</div>

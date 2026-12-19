@@ -66,12 +66,41 @@ def _login_failed(*keys):
         _failed_logins[key] = (count + 1, first)
 
 
+def _rate_limited(key, limit, window=600):
+    """True when `key` (for example an address) was used `limit` times within `window` seconds."""
+    now = time.time()
+    count, first = _failed_logins.get(key, (0, now))
+    if now - first > window:
+        count, first = 0, now
+    _failed_logins[key] = (count + 1, first)
+    return count + 1 > limit
+
+
+def client_address():
+    # On Railway the real address is the last entry the proxy adds to X-Forwarded-For.
+    return request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[-1].strip()
+
+
+def password_problem(password):
+    """Return a message if the password is too weak, otherwise None."""
+    if len(password) < 8:
+        return "The password must be at least 8 characters."
+    if len(password) > 128:
+        return "The password must be at most 128 characters."
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"[0-9]", password):
+        return "The password must contain at least one letter and one number."
+    return None
+
+
+AUTH_PAGES = {"login", "register", "forgot_password"}
+
+
 @app.after_request
 def security_headers(response):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "same-origin")
-    if request.endpoint == "login":
+    if request.endpoint in AUTH_PAGES:
         response.headers["Cache-Control"] = "no-store"
     return response
 app.teardown_appcontext(db.close_db)
@@ -337,7 +366,9 @@ def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
         if "user_id" not in session:
-            flash("Please log in first.", "warning")
+            if request.path == "/":
+                return redirect(url_for("login"))
+            flash("Please sign in to continue.", "info")
             return redirect(url_for("login", next=request.path))
         return view(*args, **kwargs)
     return wrapper
@@ -530,6 +561,7 @@ ICONS = {
     "user": '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
     "eye": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     "list": '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    "mail": '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
     "lock": '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 }
 
@@ -587,18 +619,23 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        keys = ("user:" + username.lower(), "ip:" + (request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[-1].strip()))
+        if not username or not password:
+            flash("Enter your username (or email) and your password.", "danger")
+            return render_template("login.html", username=username)
+        keys = ("user:" + username.lower(), "ip:" + client_address())
         wait = _login_locked(*keys)
         if wait:
             flash(f"Too many failed sign-in attempts. Try again in {wait // 60 + 1} minute(s).", "danger")
-            return render_template("login.html"), 429
+            return render_template("login.html", username=username), 429
         user = db.query_one(
             """SELECT u.user_id, u.username, u.full_name, u.password_hash, u.is_active, r.role_name
                  FROM users u JOIN roles r ON r.role_id = u.role_id
-                WHERE u.username = %s""", (username,))
+                WHERE u.username = %s OR u.email = %s
+                LIMIT 1""", (username, username))
         if user and check_password_hash(user["password_hash"], password):
             if not user["is_active"]:
-                flash("This account is disabled. Please contact the administrator.", "danger")
+                flash("This account is not active yet (waiting for approval) or has been disabled. "
+                      "Please contact the system administrator.", "danger")
             else:
                 session.clear()
                 _failed_logins.pop(keys[0], None)
@@ -613,7 +650,92 @@ def login():
         else:
             _login_failed(*keys)
             flash("Wrong username or password.", "danger")
-    return render_template("login.html")
+        return render_template("login.html", username=username)
+    return render_template("login.html", username="")
+
+
+# ---------------------------------------------------------------------
+# Request access (self sign-up). New accounts are Viewers and stay
+# inactive until an Admin approves them on the Users screen.
+# ---------------------------------------------------------------------
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+    form = {k: request.form.get(k, "").strip() for k in ("full_name", "username", "email", "phone")}
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        problem = None
+        if not form["full_name"] or not form["username"] or not form["email"] or not password:
+            problem = "Please fill in all required fields."
+        elif len(form["full_name"]) > 100:
+            problem = "The full name is too long."
+        elif not re.fullmatch(r"[A-Za-z0-9._-]{3,50}", form["username"]):
+            problem = "The username must be 3-50 characters: letters, numbers, dot, dash or underscore."
+        elif len(form["email"]) > 100 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", form["email"]):
+            problem = "Please enter a valid email address."
+        elif form["phone"] and not re.fullmatch(r"[0-9+()\s-]{5,20}", form["phone"]):
+            problem = "Please enter a valid phone number, or leave it empty."
+        else:
+            problem = password_problem(password)
+            if not problem and password != confirm:
+                problem = "The two passwords do not match."
+        if not problem and _rate_limited("register:" + client_address(), 3):
+            problem = "Too many requests from this computer. Please try again later."
+        if not problem:
+            taken = db.query_one("SELECT username, email FROM users WHERE username = %s OR email = %s LIMIT 1",
+                                 (form["username"], form["email"]))
+            if taken:
+                problem = ("This username is already taken." if taken["username"].lower() == form["username"].lower()
+                           else "An account with this email already exists.")
+        if problem:
+            flash(problem, "danger")
+        else:
+            viewer = db.query_one("SELECT role_id FROM roles WHERE role_name = 'Viewer'")
+            try:
+                new_id = db.execute(
+                    """INSERT INTO users (username, password_hash, full_name, email, phone, role_id, is_active)
+                       VALUES (%s, %s, %s, %s, %s, %s, 0)""",
+                    (form["username"], generate_password_hash(password), form["full_name"],
+                     form["email"], form["phone"] or None, viewer["role_id"]))
+                db.execute("INSERT INTO audit_log (table_name, action, record_id, details) VALUES (%s, %s, %s, %s)",
+                           ("users", "INSERT", new_id or 0,
+                            f"Access request from {form['username']} (waiting for approval)"))
+            except pymysql.MySQLError as error:
+                flash(db_error_message(error), "danger")
+                return render_template("register.html", form=form)
+            flash("Your request has been sent. You can sign in after an administrator approves your account.",
+                  "success")
+            return redirect(url_for("login"))
+    return render_template("register.html", form=form)
+
+
+# ---------------------------------------------------------------------
+# Forgot password: the request is recorded for the Admin, who sets a
+# temporary password on the Users screen. The answer is always the same,
+# so the page does not reveal which accounts exist.
+# ---------------------------------------------------------------------
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if "user_id" in session:
+        return redirect(url_for("account"))
+    if request.method == "POST":
+        identifier = request.form.get("identifier", "").strip()
+        if not identifier:
+            flash("Enter your username or email.", "danger")
+            return render_template("forgot.html")
+        if not _rate_limited("forgot:" + client_address(), 5):
+            user = db.query_one("SELECT user_id, username FROM users WHERE username = %s OR email = %s LIMIT 1",
+                                (identifier, identifier))
+            if user:
+                db.execute("INSERT INTO audit_log (table_name, action, record_id, details) VALUES (%s, %s, %s, %s)",
+                           ("users", "UPDATE", user["user_id"],
+                            f"Password reset requested by {user['username']}"))
+        flash("If this account exists, the administrator has been notified and will send you a temporary "
+              "password. After signing in, change it on the My account page.", "success")
+        return redirect(url_for("login"))
+    return render_template("forgot.html")
 
 
 @app.route("/logout", methods=["POST"])
@@ -659,7 +781,14 @@ def dashboard():
         "categories": {"labels": [c["category"] for c in categories],
                        "values": [float(c["cost"]) for c in categories]},
     }
-    return render_template("dashboard.html", stats=stats, shelters=shelters,
+    admin_notes = None
+    if current_role() == ADMIN:
+        admin_notes = db.query_one("""
+            SELECT (SELECT COUNT(*) FROM users WHERE is_active = 0) AS pending,
+                   (SELECT COUNT(*) FROM audit_log
+                     WHERE table_name = 'users' AND details LIKE 'Password reset requested%%'
+                       AND changed_at >= NOW() - INTERVAL 7 DAY) AS resets""")
+    return render_template("dashboard.html", stats=stats, shelters=shelters, admin_notes=admin_notes,
                            disasters=disasters, charts=charts, map_data=map_data())
 
 
@@ -717,8 +846,8 @@ def account():
         confirm = request.form.get("confirm_password", "")
         if not check_password_hash(user["password_hash"], current):
             flash("Your current password is not correct.", "danger")
-        elif len(new) < 8:
-            flash("The new password must be at least 8 characters.", "danger")
+        elif password_problem(new):
+            flash(password_problem(new).replace("The password", "The new password"), "danger")
         elif new != confirm:
             flash("The two new passwords do not match.", "danger")
         elif new == current:

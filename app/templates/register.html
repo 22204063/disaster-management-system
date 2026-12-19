@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Request access{% endblock %}
+{% block public %}
+<div class="login-page">
+{% include "_auth_art.html" %}
+  <section class="login-form-side">
+    <div class="login-card">
+      <h2>Request access</h2>
+      <p class="lead">Fill in your details. An administrator reviews every request, then activates your
+        account and gives it the right role.</p>
+      {% include "_auth_alerts.html" %}
+      <form method="post" novalidate data-validate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="full_name">Full name <span class="req">*</span></label>
+          <input id="full_name" name="full_name" value="{{ form.full_name }}" maxlength="100" required data-required
+                 autocomplete="name" autofocus>
+        </div>
+        <div class="field">
+          <label for="username">Username <span class="req">*</span></label>
+          <input id="username" name="username" value="{{ form.username }}" minlength="3" maxlength="50" required data-required
+                 autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9._\-]{3,50}">
+          <p class="help">3–50 characters: letters, numbers, dot, dash or underscore.</p>
+        </div>
+        <div class="field">
+          <label for="email">Email <span class="req">*</span></label>
+          <input id="email" name="email" type="email" value="{{ form.email }}" maxlength="100" required data-required
+                 autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="phone">Phone <span class="opt">(optional)</span></label>
+          <input id="phone" name="phone" type="tel" value="{{ form.phone }}" maxlength="20" autocomplete="tel">
+        </div>
+        <div class="field">
+          <label for="password">Password <span class="req">*</span></label>
+          <div class="password-wrap">
+            <input id="password" name="password" type="password" minlength="8" maxlength="128" required data-required
+                   autocomplete="new-password" data-capslock>
+            <button type="button" class="pw-toggle" data-action="toggle-password" data-target="password"
+                    aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+          <p class="help">At least 8 characters, with at least one letter and one number.</p>
+          <p class="caps-warning" hidden>{{ icon('alert', 14) }} Caps Lock is on</p>
+        </div>
+        <div class="field">
+          <label for="confirm_password">Confirm password <span class="req">*</span></label>
+          <input id="confirm_password" name="confirm_password" type="password" minlength="8" maxlength="128" required
+                 data-required autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">{{ icon('check', 16) }} Send request</button>
+      </form>
+      <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+      {% include "_auth_footer.html" %}
+    </div>
+  </section>
+</div>
+{% endblock %}

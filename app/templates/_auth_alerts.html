@@ -1,0 +1,8 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="inline-alert inline-{{ category }}" role="{{ 'alert' if category == 'danger' else 'status' }}">
+      {{ icon({'success': 'check', 'danger': 'alert', 'warning': 'alert'}.get(category, 'info'), 18) }}
+      <span>{{ message }}</span>
+    </div>
+  {% endfor %}
+{% endwith %}

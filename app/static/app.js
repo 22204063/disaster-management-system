@@ -30,9 +30,31 @@
       window.print();
     } else if (action === "export-csv") {
       exportCsv(document.getElementById(t.getAttribute("data-table")), t.getAttribute("data-filename") || "export.csv");
+    } else if (action === "toggle-password") {
+      var field = document.getElementById(t.getAttribute("data-target"));
+      if (field) {
+        var show = field.type === "password";
+        field.type = show ? "text" : "password";
+        t.textContent = show ? "Hide" : "Show";
+        t.setAttribute("aria-pressed", show ? "true" : "false");
+        t.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        field.focus();
+      }
     } else if (action === "close-toast") {
       hideToast(t.closest(".toast"));
     }
+  });
+
+  /* ---------- Caps Lock warning on password fields ---------- */
+  document.querySelectorAll("input[data-capslock]").forEach(function (input) {
+    var warning = input.closest(".field") && input.closest(".field").querySelector(".caps-warning");
+    if (!warning) return;
+    function check(e) {
+      if (e.getModifierState) warning.hidden = !e.getModifierState("CapsLock");
+    }
+    input.addEventListener("keydown", check);
+    input.addEventListener("keyup", check);
+    input.addEventListener("blur", function () { warning.hidden = true; });
   });
 
   /* ---------- toasts: success/info disappear by themselves ---------- */
