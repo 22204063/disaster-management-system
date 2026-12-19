@@ -138,7 +138,7 @@ Running `01_schema.sql` again empties the tables, so run `02_sample_data.sql` ag
 - **Floods (15 March 2023):** ReliefWeb FL-2023-000040-TUR.
 - **Provinces:** the 11 officially affected provinces; epicentre coordinates from USGS, province centres approximate.
 - **Fictional data:** victims and shelter names are fictional to protect privacy; occupancy and stock levels are simulated.
-- **User accounts** carry the team's names with demo passwords: `hafiza.alizada` (Admin, `Admin@2026`), `maiwand` and `kamila` (Coordinator, `Coord@2026`), `aitegin` and `alexandra` (Field Staff, `Field@2026`), `viewer.ngo` (Viewer, `Viewer@2026`). Passwords are stored as scrypt hashes (Python `werkzeug.security`).
+- **User accounts** carry the team's names, in four roles (Admin, Coordinator, Field Staff, Viewer). Passwords are stored as scrypt hashes (Python `werkzeug.security`); login details for testing are given in the project report.
 - `02_sample_data.sql` sets the session variable `@dms_seeding = 1` while loading, so triggers added later can skip their automatic actions during the initial load.
 
 ---

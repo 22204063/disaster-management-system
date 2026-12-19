@@ -30,9 +30,6 @@
       window.print();
     } else if (action === "export-csv") {
       exportCsv(document.getElementById(t.getAttribute("data-table")), t.getAttribute("data-filename") || "export.csv");
-    } else if (action === "fill-demo") {
-      var u = document.getElementById("username"), p = document.getElementById("password");
-      if (u && p) { u.value = t.getAttribute("data-user"); p.value = t.getAttribute("data-pass"); p.focus(); }
     } else if (action === "close-toast") {
       hideToast(t.closest(".toast"));
     }

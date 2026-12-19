@@ -15,7 +15,8 @@ import os
 import re
 import secrets
 from dataclasses import dataclass, field as dc_field
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -31,7 +32,48 @@ import db  # noqa: E402  (must be imported after load_dotenv)
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,          # JavaScript cannot read the session cookie
+    SESSION_COOKIE_SAMESITE="Lax",         # cookie not sent by other sites' forms
+    # On Railway the site runs on HTTPS, so the cookie is only ever sent over HTTPS.
+    SESSION_COOKIE_SECURE=bool(os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("RAILWAY_ENVIRONMENT_NAME")),
+    PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),  # signed out after 30 minutes without activity
+)
+
+# Brute-force protection: after MAX_FAILED wrong passwords for one username
+# (or from one address), further attempts are refused for LOCK_SECONDS.
+MAX_FAILED, LOCK_SECONDS = 5, 300
+_failed_logins = {}   # key -> (count, time of first failure)
+
+
+def _login_locked(*keys):
+    now = time.time()
+    for key in keys:
+        count, first = _failed_logins.get(key, (0, now))
+        if now - first > LOCK_SECONDS:
+            _failed_logins.pop(key, None)
+        elif count >= MAX_FAILED:
+            return int(LOCK_SECONDS - (now - first)) + 1
+    return 0
+
+
+def _login_failed(*keys):
+    now = time.time()
+    for key in keys:
+        count, first = _failed_logins.get(key, (0, now))
+        if now - first > LOCK_SECONDS:
+            count, first = 0, now
+        _failed_logins[key] = (count + 1, first)
+
+
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.endpoint == "login":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 app.teardown_appcontext(db.close_db)
 
 # ---------------------------------------------------------------------
@@ -545,6 +587,11 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        keys = ("user:" + username.lower(), "ip:" + (request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[-1].strip()))
+        wait = _login_locked(*keys)
+        if wait:
+            flash(f"Too many failed sign-in attempts. Try again in {wait // 60 + 1} minute(s).", "danger")
+            return render_template("login.html"), 429
         user = db.query_one(
             """SELECT u.user_id, u.username, u.full_name, u.password_hash, u.is_active, r.role_name
                  FROM users u JOIN roles r ON r.role_id = u.role_id
@@ -554,6 +601,8 @@ def login():
                 flash("This account is disabled. Please contact the administrator.", "danger")
             else:
                 session.clear()
+                _failed_logins.pop(keys[0], None)
+                session.permanent = True
                 session.update(user_id=user["user_id"], username=user["username"],
                                full_name=user["full_name"], role=user["role_name"])
                 flash(f"Welcome, {user['full_name']}!", "success")
@@ -562,6 +611,7 @@ def login():
                     next_url = url_for("dashboard")
                 return redirect(next_url)
         else:
+            _login_failed(*keys)
             flash("Wrong username or password.", "danger")
     return render_template("login.html")
 
