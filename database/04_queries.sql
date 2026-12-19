@@ -142,7 +142,40 @@ WHERE v.shelter_id IS NULL
   AND v.disaster_id IN (
       SELECT disaster_id FROM disasters WHERE status <> 'Resolved'
   )
-ORDER BY FIELD(v.health_status, 'Critical', 'Missing', 'Deceased'), v.victim_id; 
+ORDER BY FIELD(v.health_status, 'Critical', 'Missing', 'Deceased'), v.victim_id;
+
+-- Query 9: Find disasters whose recorded victim count exceeds the average across
+-- all disasters. Uses LEFT JOIN so disasters with 0 victims still participate in
+-- the baseline average, and HAVING to filter after GROUP BY aggregation.
+-- Disasters that have more recorded victims than the average disaster,
+-- including the readable location name from the locations table.
+SELECT
+    d.disaster_id,
+    d.title ,
+    l.district,                                     -- Name from locations table instead of ID
+    d.severity,
+    d.status,
+    COUNT(v.victim_id) AS recorded_victims
+FROM disasters d
+LEFT JOIN locations l ON d.location_id = l.location_id   -- Bring in the location name
+LEFT JOIN victims v   ON d.disaster_id = v.disaster_id     -- Count victims per disaster
+GROUP BY
+    d.disaster_id,
+    d.title,
+    l.district,                                     -- Must match non-aggregated SELECT columns
+    d.severity,
+    d.status
+HAVING COUNT(v.victim_id) > (
+    -- Average victim count across all disasters
+    SELECT AVG(victim_total)
+    FROM (
+        SELECT COUNT(victim_id) AS victim_total
+        FROM disasters d2
+        LEFT JOIN victims v2 ON d2.disaster_id = v2.disaster_id
+        GROUP BY d2.disaster_id
+    ) AS per_disaster_counts
+)
+ORDER BY recorded_victims DESC;
 
 -- View: active_disasters
 -- Displays disasters with an Active, Ongoing, or Critical status,
@@ -231,6 +264,26 @@ SELECT
     unit_cost
 FROM resources
 WHERE name LIKE '%blanket%';
+
+
+
+-- Query 5: Track month-over-month changes in victim registrations using LAG().
+-- Useful for reporting dashboards and spotting surges in intake volume.
+WITH monthly_intake AS (
+    SELECT
+        DATE_FORMAT(registered_at, '%Y-%m') AS intake_month,       -- Bucket records by year-month
+        COUNT(*) AS victims_registered
+    FROM victims
+    GROUP BY DATE_FORMAT(registered_at, '%Y-%m')
+)
+SELECT
+    intake_month,
+    victims_registered,
+    LAG(victims_registered) OVER (ORDER BY intake_month) AS prev_month_victims,
+    -- COALESCE treats the first month's prior baseline as 0 for a clean delta column
+    victims_registered - COALESCE(LAG(victims_registered) OVER (ORDER BY intake_month), 0) AS mom_change
+FROM monthly_intake
+ORDER BY intake_month;
 
 
 
