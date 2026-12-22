@@ -368,3 +368,24 @@ HAVING COUNT(v.victim_id) > (
     ) AS per_disaster_counts
 )
 ORDER BY recorded_victims DESC;
+
+-- ------------------------------------------------------------
+-- QUERY 14 (Alexandra Mwemena): Month-over-month change in victim
+-- registrations. CTE + window function LAG(); COALESCE gives the
+-- first month a baseline of 0. Useful for spotting surges in intake.
+-- ------------------------------------------------------------
+WITH monthly_intake AS (
+    SELECT
+        DATE_FORMAT(registered_at, '%Y-%m') AS intake_month,       -- Bucket records by year-month
+        COUNT(*) AS victims_registered
+    FROM victims
+    GROUP BY DATE_FORMAT(registered_at, '%Y-%m')
+)
+SELECT
+    intake_month,
+    victims_registered,
+    LAG(victims_registered) OVER (ORDER BY intake_month) AS prev_month_victims,
+    -- COALESCE treats the first month's prior baseline as 0 for a clean delta column
+    victims_registered - COALESCE(LAG(victims_registered) OVER (ORDER BY intake_month), 0) AS mom_change
+FROM monthly_intake
+ORDER BY intake_month;
